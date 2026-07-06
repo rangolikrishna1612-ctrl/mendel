@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no">
+<title>Central Dogma Dash — A Molecular Biology Game</title>
+<meta name="description" content="Race DNA into protein. An interactive transcription, translation and mutation game for biology students.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --teal:#2dd4bf; --teal-bright:#5eead4; --magenta:#f472b6; --amber:#fbbf24;
+  --bg:#070b1a; --surface:#101830; --surface2:#182348; --surface3:#1f2c56;
+  --text:#eef2ff; --muted:#8b93b8; --border:rgba(255,255,255,0.08);
+  --shadow: 0 20px 50px rgba(0,0,0,0.45);
+  --danger:#fb7185; --ok:#5eead4;
+  --font-display:'Fredoka',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+}
+html[data-theme="light"]{
+  --teal:#0d9488; --teal-bright:#0f766e; --magenta:#be185d; --amber:#b45309;
+  --bg:#f6f1e2; --surface:#ffffff; --surface2:#fbf6e9; --surface3:#f1e9d4;
+  --text:#1c2340; --muted:#6b7280; --border:rgba(28,35,64,0.10);
+  --shadow: 0 16px 40px rgba(90,70,30,0.16);
+  --danger:#dc2626; --ok:#0d9488;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0; padding:0; background:var(--bg); color:var(--text); font-family:var(--font-body); overscroll-behavior:none; height:100%;}
+body{transition:background .4s ease, color .4s ease;}
+button{font-family:inherit; cursor:pointer;}
+.hidden{display:none !important;}
+
+@media (prefers-reduced-motion: reduce){
+  *{animation-duration:0.001ms !important; animation-iteration-count:1 !important; transition-duration:0.001ms !important;}
+}
+
+#app{max-width:560px; margin:0 auto; min-height:100vh; position:relative; display:flex; flex-direction:column; background:
+  radial-gradient(ellipse at top, var(--surface2) 0%, var(--bg) 65%);
+  box-shadow:var(--shadow);
+}
+
+/* ---------- Top bar ---------- */
+.topbar{display:flex; align-items:center; justify-content:space-between; padding:14px 16px; position:sticky; top:0; z-index:30;
+  background:color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--border);}
+.brand{display:flex; align-items:center; gap:8px; font-family:var(--font-display); font-weight:600; font-size:1.05rem; letter-spacing:.2px;}
+.brand .dot{width:10px; height:10px; border-radius:50%; background:var(--teal); box-shadow:0 0 10px var(--teal);}
+.topbar-right{display:flex; align-items:center; gap:10px;}
+.hearts{display:flex; gap:3px; font-size:1rem;}
+.heart{transition:transform .25s ease, opacity .25s ease;}
+.heart.lost{opacity:.18; transform:scale(.7);}
+.scorepill{font-family:var(--font-mono); font-weight:600; font-size:.78rem; background:var(--surface2); border:1px solid var(--border); padding:5px 9px; border-radius:20px; color:var(--teal-bright);}
+.iconbtn{width:34px; height:34px; border-radius:50%; border:1px solid var(--border); background:var(--surface2); color:var(--text); display:flex; align-items:center; justify-content:center; font-size:1rem;}
+.iconbtn:active{transform:scale(.9);}
+
+/* ---------- Screens ---------- */
+.screen{flex:1; display:flex; flex-direction:column; padding:0 18px 28px; animation:fadeIn .45s ease;}
+@keyframes fadeIn{from{opacity:0; transform:translateY(8px)} to{opacity:1; transform:translateY(0)}}
+
+/* ---------- 3D DNA helix ---------- */
+.helix-stage{perspective:900px; width:100%; height:230px; display:flex; align-items:center; justify-content:center; margin:6px 0 4px;}
+.helix{position:relative; width:70px; height:170px; transform-style:preserve-3d; animation:spin 9s linear infinite;}
+@keyframes spin{from{transform:rotateY(0deg)} to{transform:rotateY(360deg)}}
+.rung{position:absolute; top:50%; left:50%; width:64px; height:5px; margin-top:-2.5px; margin-left:-32px; transform-style:preserve-3d;}
+.rung .bar{position:absolute; inset:0; border-radius:3px; background:linear-gradient(90deg, var(--teal), var(--magenta)); opacity:.85;}
+.rung .node{position:absolute; width:11px; height:11px; border-radius:50%; top:50%; margin-top:-5.5px;}
+.rung .node.a{left:-6px; background:var(--teal); box-shadow:0 0 8px var(--teal);}
+.rung .node.b{right:-6px; background:var(--magenta); box-shadow:0 0 8px var(--magenta);}
+
+.hero-title{font-family:var(--font-display); font-weight:700; font-size:1.9rem; text-align:center; margin:2px 0 2px; letter-spacing:.2px;}
+.hero-title span{color:var(--teal);}
+.hero-sub{text-align:center; color:var(--muted); font-size:.92rem; margin:0 auto 18px; max-width:36ch; line-height:1.5;}
+
+.card{background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:16px; box-shadow:var(--shadow);}
+
+.btn{border:none; border-radius:16px; padding:15px 20px; font-family:var(--font-display); font-weight:600; font-size:1rem; width:100%;
+  transform-style:preserve-3d; transition:transform .12s ease, box-shadow .12s ease; box-shadow:0 8px 0 rgba(0,0,0,.25);}
+.btn:active{transform:translateY(6px); box-shadow:0 2px 0 rgba(0,0,0,.25);}
+.btn-primary{background:linear-gradient(180deg, var(--teal-bright), var(--teal)); color:#04241f;}
+html[data-theme="light"] .btn-primary{color:#ffffff;}
+.btn-ghost{background:var(--surface2); color:var(--text); border:1px solid var(--border); box-shadow:0 6px 0 rgba(0,0,0,.08);}
+
+.menu-actions{display:flex; flex-direction:column; gap:10px; margin-top:6px;}
+.howto{margin-top:16px; font-size:.85rem; color:var(--muted); line-height:1.6;}
+.howto b{color:var(--text);}
+.highscore{text-align:center; font-family:var(--font-mono); font-size:.8rem; color:var(--muted); margin-top:14px;}
+
+/* ---------- Level chrome ---------- */
+.level-head{display:flex; align-items:center; justify-content:space-between; margin:14px 0 10px;}
+.level-name{font-family:var(--font-display); font-weight:600; font-size:1.15rem;}
+.level-tag{font-family:var(--font-mono); font-size:.7rem; color:var(--bg); background:var(--amber); padding:3px 9px; border-radius:20px; font-weight:700;}
+.timerwrap{height:8px; background:var(--surface2); border-radius:10px; overflow:hidden; margin-bottom:16px; border:1px solid var(--border);}
+.timerbar{height:100%; background:linear-gradient(90deg, var(--teal), var(--amber)); width:100%; transition:width 1s linear;}
+.timerbar.warn{background:linear-gradient(90deg, var(--amber), var(--danger));}
+
+.combo{position:absolute; top:14px; right:14px; font-family:var(--font-mono); font-weight:700; color:var(--amber); font-size:.85rem; opacity:0; transition:opacity .2s ease, transform .2s ease;}
+.combo.show{opacity:1; transform:scale(1.08);}
+
+/* Strand display */
+.strand-block{background:var(--surface); border:1px solid var(--border); border-radius:18px; padding:16px 14px; margin-bottom:14px;}
+.strand-label{font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.08em; margin-bottom:8px; font-weight:600;}
+.strand-row{display:flex; flex-wrap:wrap; gap:6px; font-family:var(--font-mono); font-weight:700;}
+.base{width:34px; height:34px; border-radius:9px; display:flex; align-items:center; justify-content:center; font-size:.95rem; border:1px solid var(--border); background:var(--surface2); color:var(--muted);}
+.base.dna{color:var(--text);}
+.base.current{border-color:var(--teal); box-shadow:0 0 0 3px color-mix(in srgb, var(--teal) 30%, transparent); transform:scale(1.06);}
+.base.filled{background:linear-gradient(160deg, var(--surface3), var(--surface2)); color:var(--teal-bright); animation:pop .3s ease;}
+.base.wrongflash{animation:shakeBase .35s ease;}
+@keyframes pop{0%{transform:scale(.6) rotateX(90deg);} 100%{transform:scale(1) rotateX(0);}}
+@keyframes shakeBase{0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)}}
+
+.tray{display:flex; gap:10px; margin-top:6px;}
+.tile{flex:1; padding:16px 0; border-radius:16px; background:var(--surface2); border:1px solid var(--border); font-family:var(--font-mono); font-weight:700; font-size:1.15rem; color:var(--text);
+  transform-style:preserve-3d; transition:transform .12s ease; box-shadow:0 6px 0 rgba(0,0,0,.18);}
+.tile:active{transform:translateY(4px) scale(.97); box-shadow:0 2px 0 rgba(0,0,0,.18);}
+.tile.correctflash{background:var(--ok); color:#04241f; box-shadow:0 0 0 3px color-mix(in srgb, var(--ok) 40%, transparent);}
+.tile.wrongflash{background:var(--danger); color:#fff;}
+
+/* Amino chain (level 2) */
+.chain-stage{perspective:700px; overflow-x:auto; padding:10px 4px 16px; margin-bottom:6px;}
+.chain-row{display:flex; gap:8px; transform-style:preserve-3d; min-height:64px; align-items:flex-end;}
+.bead{min-width:58px; padding:8px 6px; border-radius:14px; background:linear-gradient(160deg, var(--surface3), var(--surface2)); border:1px solid var(--border);
+  text-align:center; font-family:var(--font-mono); font-size:.68rem; color:var(--teal-bright); font-weight:700; transform:translateZ(0) rotateX(4deg);
+  box-shadow:0 6px 14px rgba(0,0,0,.25); animation:pop .35s ease;}
+.bead.stop{color:var(--magenta); border-color:var(--magenta);}
+.codon-card{text-align:center; margin-bottom:16px;}
+.codon-big{font-family:var(--font-mono); font-weight:700; font-size:2.1rem; letter-spacing:.12em; color:var(--amber); margin-bottom:4px;}
+.codon-hint{color:var(--muted); font-size:.82rem;}
+.choices{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+.choice{padding:14px 8px; border-radius:14px; background:var(--surface2); border:1px solid var(--border); font-family:var(--font-body); font-weight:600; font-size:.92rem;
+  transform-style:preserve-3d; transition:transform .12s ease; box-shadow:0 6px 0 rgba(0,0,0,.18); color:var(--text);}
+.choice:active{transform:translateY(4px); box-shadow:0 2px 0 rgba(0,0,0,.18);}
+.choice.correctflash{background:var(--ok); color:#04241f;}
+.choice.wrongflash{background:var(--danger); color:#fff;}
+
+/* Boss round */
+.mutation-card{margin-bottom:16px;}
+.mut-row{display:flex; align-items:center; justify-content:center; gap:14px; margin:14px 0 6px; font-family:var(--font-mono); font-weight:700; font-size:1.15rem;}
+.mut-arrow{color:var(--muted); font-size:1.3rem;}
+.mut-old{color:var(--muted); text-decoration:line-through; text-decoration-color:var(--danger);}
+.mut-new{color:var(--amber);}
+.mut-prompt{text-align:center; font-size:.9rem; color:var(--muted); line-height:1.5; margin-top:8px;}
+
+/* Overlay */
+.overlay{position:absolute; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:24px;
+  background:color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter:blur(6px); animation:fadeIn .25s ease;}
+.overlay-card{background:var(--surface); border:1px solid var(--border); border-radius:22px; padding:26px 22px; text-align:center; max-width:380px; width:100%; box-shadow:var(--shadow);
+  transform:rotateY(0deg); transform-style:preserve-3d; animation:flipin .5s cubic-bezier(.2,.8,.3,1.2);}
+@keyframes flipin{from{transform:rotateY(90deg); opacity:0} to{transform:rotateY(0deg); opacity:1}}
+.overlay-emoji{font-size:3rem; margin-bottom:6px;}
+.overlay-title{font-family:var(--font-display); font-weight:700; font-size:1.4rem; margin-bottom:6px;}
+.overlay-sub{color:var(--muted); font-size:.9rem; margin-bottom:18px; line-height:1.5;}
+.badge{display:inline-block; font-family:var(--font-mono); font-size:.75rem; font-weight:700; padding:5px 12px; border-radius:20px; background:var(--surface2); border:1px solid var(--border); color:var(--amber); margin-bottom:14px;}
+
+.result-stats{display:flex; justify-content:space-around; margin:14px 0 20px;}
+.stat{text-align:center;}
+.stat-num{font-family:var(--font-mono); font-weight:700; font-size:1.4rem; color:var(--teal-bright);}
+.stat-lbl{font-size:.7rem; color:var(--muted); text-transform:uppercase; letter-spacing:.06em;}
+
+.confetti{position:fixed; top:0; width:8px; height:14px; border-radius:2px; z-index:60; pointer-events:none;}
+
+.footer-note{text-align:center; color:var(--muted); font-size:.72rem; margin-top:auto; padding-top:22px;}
+.footer-note a{color:var(--teal); text-decoration:none;}
+
+@media (max-width:380px){
+  .hero-title{font-size:1.6rem;}
+  .base{width:29px; height:29px; font-size:.82rem;}
+  .codon-big{font-size:1.7rem;}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <div class="topbar">
+    <div class="brand"><span class="dot"></span>Central Dogma Dash</div>
+    <div class="topbar-right">
+      <div class="hearts" id="heartsRow"></div>
+      <div class="scorepill" id="scorePill">0 pts</div>
+      <button class="iconbtn" id="themeToggle" aria-label="Toggle light and dark mode">🌙</button>
+    </div>
+  </div>
+
+  <!-- MENU -->
+  <div class="screen" id="screen-menu">
+    <div class="helix-stage"><div class="helix" id="helixMenu"></div></div>
+    <h1 class="hero-title">Race the <span>Central Dogma</span></h1>
+    <p class="hero-sub">Transcribe DNA, translate mRNA, and hunt down mutations before the clock — and your hearts — run out.</p>
+    <div class="card">
+      <div class="menu-actions">
+        <button class="btn btn-primary" id="playBtn">▶ Play</button>
+        <button class="btn btn-ghost" id="howtoBtn">How to play</button>
+      </div>
+      <div class="howto hidden" id="howtoBox">
+        <p><b>Level 1 · Transcription Sprint</b> — tap the RNA base that pairs with each DNA template base (A→U, T→A, G→C, C→G) before time runs out.</p>
+        <p><b>Level 2 · Translation Station</b> — read each mRNA codon and pick the amino acid it codes for to grow your protein chain. Watch for the stop codon!</p>
+        <p><b>Boss · Mutation Mayhem</b> — classify each mutation as silent, missense, nonsense, or frameshift.</p>
+        <p>You have 3 hearts per stage. Build combos for bonus points. Good luck, scientist. 🧬</p>
+      </div>
+    </div>
+    <div class="highscore" id="highscoreLine"></div>
+    <div class="footer-note">Built for undergraduate molecular biology · works offline once loaded</div>
+  </div>
+
+  <!-- LEVEL 1: TRANSCRIPTION -->
+  <div class="screen hidden" id="screen-l1" style="position:relative;">
+    <div class="combo" id="comboL1">🔥 x0</div>
+    <div class="level-head">
+      <div class="level-name">Level 1 — Transcription Sprint</div>
+      <div class="level-tag">DNA → mRNA</div>
+    </div>
+    <div class="timerwrap"><div class="timerbar" id="timerL1"></div></div>
+
+    <div class="strand-block">
+      <div class="strand-label">DNA template strand</div>
+      <div class="strand-row" id="dnaRow"></div>
+    </div>
+    <div class="strand-block">
+      <div class="strand-label">Your mRNA strand</div>
+      <div class="strand-row" id="rnaRow"></div>
+    </div>
+
+    <p class="mut-prompt" id="l1Prompt">Tap the RNA base that base-pairs with the highlighted DNA base.</p>
+    <div class="tray" id="l1Tray"></div>
+  </div>
+
+  <!-- LEVEL 2: TRANSLATION -->
+  <div class="screen hidden" id="screen-l2" style="position:relative;">
+    <div class="combo" id="comboL2">🔥 x0</div>
+    <div class="level-head">
+      <div class="level-name">Level 2 — Translation Station</div>
+      <div class="level-tag">mRNA → Protein</div>
+    </div>
+    <div class="timerwrap"><div class="timerbar" id="timerL2"></div></div>
+
+    <div class="chain-stage"><div class="chain-row" id="chainRow"></div></div>
+
+    <div class="codon-card">
+      <div class="codon-big" id="codonBig">AUG</div>
+      <div class="codon-hint" id="codonHint">Which amino acid does this codon code for?</div>
+    </div>
+    <div class="choices" id="l2Choices"></div>
+  </div>
+
+  <!-- BOSS: MUTATIONS -->
+  <div class="screen hidden" id="screen-boss" style="position:relative;">
+    <div class="combo" id="comboBoss">🔥 x0</div>
+    <div class="level-head">
+      <div class="level-name">Boss — Mutation Mayhem</div>
+      <div class="level-tag">Question <span id="bossIdx">1</span>/5</div>
+    </div>
+    <div class="timerwrap"><div class="timerbar" id="timerBoss"></div></div>
+
+    <div class="card mutation-card">
+      <div class="mut-row">
+        <span class="mut-old" id="mutOld">GCU</span>
+        <span class="mut-arrow">→</span>
+        <span class="mut-new" id="mutNew">GCC</span>
+      </div>
+      <p class="mut-prompt" id="mutPrompt">Codon for Alanine mutates from GCU to GCC. What type of mutation is this?</p>
+    </div>
+    <div class="choices" id="bossChoices"></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="screen hidden" id="screen-results">
+    <div class="helix-stage" style="height:170px;"><div class="helix" id="helixResults"></div></div>
+    <h1 class="hero-title" style="font-size:1.5rem;">Run complete!</h1>
+    <div style="text-align:center;"><span class="badge" id="badgeLine">🥉 BRONZE</span></div>
+    <div class="card">
+      <div class="result-stats">
+        <div class="stat"><div class="stat-num" id="statScore">0</div><div class="stat-lbl">Score</div></div>
+        <div class="stat"><div class="stat-num" id="statAcc">0%</div><div class="stat-lbl">Accuracy</div></div>
+        <div class="stat"><div class="stat-num" id="statBest">0</div><div class="stat-lbl">Best combo</div></div>
+      </div>
+      <div class="menu-actions">
+        <button class="btn btn-primary" id="againBtn">↻ Play again</button>
+        <button class="btn btn-ghost" id="menuBtn">Back to menu</button>
+      </div>
+    </div>
+    <div class="highscore" id="highscoreLine2"></div>
+  </div>
+
+  <!-- Overlay root -->
+  <div id="overlayRoot"></div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ================= THEME ================= */
+var root=document.documentElement;
+function applyTheme(t){
+  root.setAttribute('data-theme', t);
+  document.getElementById('themeToggle').textContent = t==='dark' ? '🌙' : '☀️';
+  try{ localStorage.setItem('cdd_theme', t); }catch(e){}
+}
+(function initTheme(){
+  var saved=null;
+  try{ saved = localStorage.getItem('cdd_theme'); }catch(e){}
+  if(!saved){ saved = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light':'dark'; }
+  applyTheme(saved);
+})();
+document.getElementById('themeToggle').addEventListener('click', function(){
+  applyTheme(root.getAttribute('data-theme')==='dark' ? 'light':'dark');
+});
+
+/* ================= AUDIO (tiny synth beeps, no files needed) ================= */
+var actx=null;
+function ensureAudio(){ if(!actx){ try{ actx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } return actx; }
+function beep(freq, dur, type){
+  var ctx=ensureAudio(); if(!ctx) return;
+  var o=ctx.createOscillator(), g=ctx.createGain();
+  o.type=type||'sine'; o.frequency.value=freq;
+  g.gain.setValueAtTime(0.0001, ctx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime+dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(); o.stop(ctx.currentTime+dur+0.02);
+}
+function sfxCorrect(){ beep(660,0.12,'triangle'); setTimeout(function(){beep(880,0.14,'triangle');},90); }
+function sfxWrong(){ beep(160,0.22,'sawtooth'); }
+function sfxWin(){ [523,659,784,1047].forEach(function(f,i){ setTimeout(function(){beep(f,0.16,'triangle');}, i*100); }); }
+
+/* ================= 3D HELIX BUILDER ================= */
+function buildHelix(el, rungCount){
+  rungCount = rungCount || 10;
+  el.innerHTML='';
+  for(var i=0;i<rungCount;i++){
+    var rung=document.createElement('div'); rung.className='rung';
+    var angle = i * (360/rungCount);
+    var y = (i - rungCount/2) * 15;
+    rung.style.transform = 'translateY('+y+'px) rotateY('+angle+'deg)';
+    var bar=document.createElement('div'); bar.className='bar';
+    var a=document.createElement('div'); a.className='node a';
+    var b=document.createElement('div'); b.className='node b';
+    rung.appendChild(bar); rung.appendChild(a); rung.appendChild(b);
+    el.appendChild(rung);
+  }
+}
+buildHelix(document.getElementById('helixMenu'), 11);
+buildHelix(document.getElementById('helixResults'), 8);
+
+/* ================= CONFETTI ================= */
+function confettiBurst(n){
+  var colors=['#2dd4bf','#f472b6','#fbbf24','#5eead4'];
+  for(var i=0;i<(n||24);i++){
+    (function(){
+      var c=document.createElement('div'); c.className='confetti';
+      c.style.left = (Math.random()*100)+'vw';
+      c.style.background = colors[Math.floor(Math.random()*colors.length)];
+      c.style.top='-20px';
+      c.style.opacity='1';
+      c.style.transform='rotate('+(Math.random()*360)+'deg)';
+      document.body.appendChild(c);
+      var duration = 1400 + Math.random()*900;
+      var drift = (Math.random()*160-80);
+      var anim = c.animate([
+        {transform:c.style.transform+' translateY(0px)', opacity:1},
+        {transform:'translate('+drift+'px, 100vh) rotate('+(Math.random()*720)+'deg)', opacity:0.9}
+      ], {duration:duration, easing:'cubic-bezier(.2,.6,.4,1)'});
+      anim.onfinish=function(){ c.remove(); };
+    })();
+  }
+}
+
+/* ================= GAME DATA ================= */
+var DNA_TEMPLATE = "TACCGAACCCTAGCATTTGACATG"; // 24 bases -> 8 codons
+var MRNA_MAP = {A:'U', T:'A', G:'C', C:'G'};
+
+var LEVEL2_CODONS = [
+  {codon:'AUG', aa:'Methionine', note:'Start codon — translation begins here.'},
+  {codon:'GCU', aa:'Alanine', note:''},
+  {codon:'UGG', aa:'Tryptophan', note:''},
+  {codon:'GAU', aa:'Aspartate', note:''},
+  {codon:'CGU', aa:'Arginine', note:''},
+  {codon:'AAA', aa:'Lysine', note:''},
+  {codon:'CUG', aa:'Leucine', note:''},
+  {codon:'UAC', aa:'Tyrosine', note:''},
+  {codon:'UAA', aa:'STOP', note:'Stop codon — release the finished chain!'}
+];
+var DISTRACTORS = ['Glycine','Serine','Proline','Threonine','Valine','Glutamine','Asparagine','Histidine','Cysteine','Glutamate','Phenylalanine','Isoleucine'];
+
+var BOSS_QUESTIONS = [
+  {oldC:'GCU', newC:'GCC', text:'Codon for Alanine mutates from GCU to GCC.', answer:'Silent'},
+  {oldC:'UGG', newC:'UGA', text:'Codon for Tryptophan mutates from UGG to UGA.', answer:'Nonsense'},
+  {oldC:'GAU', newC:'GGU', text:'Codon for Aspartate mutates from GAU to GGU.', answer:'Missense'},
+  {oldC:'AAA', newC:'+A / AAA', text:'A single extra base is inserted right after this codon, shifting every codon downstream.', answer:'Frameshift'},
+  {oldC:'CUG', newC:'UUG', text:'Codon for Leucine mutates from CUG to UUG (both code for Leucine).', answer:'Silent'}
+];
+var MUT_OPTIONS = ['Silent','Missense','Nonsense','Frameshift'];
+
+function shuffle(arr){
+  var a=arr.slice();
+  for(var i=a.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=a[i]; a[i]=a[j]; a[j]=t; }
+  return a;
+}
+
+/* ================= GLOBAL STATE ================= */
+var state = {
+  score:0, hearts:3, combo:0, bestCombo:0,
+  correctCount:0, totalCount:0,
+  timer:null, timeLeft:0,
+};
+
+function updateScorePill(){ document.getElementById('scorePill').textContent = state.score+' pts'; }
+function renderHearts(){
+  var row=document.getElementById('heartsRow'); row.innerHTML='';
+  for(var i=0;i<3;i++){
+    var s=document.createElement('span'); s.className='heart'+(i<state.hearts?'':' lost'); s.textContent='❤️';
+    row.appendChild(s);
+  }
+}
+function loseHeart(){
+  state.hearts--; state.combo=0; renderHearts(); updateCombos();
+  navigator.vibrate && navigator.vibrate(60);
+}
+function addScore(base){
+  var bonus = Math.min(state.combo,10)*2;
+  state.score += base+bonus; state.combo++; state.bestCombo=Math.max(state.bestCombo,state.combo);
+  state.correctCount++; state.totalCount++;
+  updateScorePill(); updateCombos();
+}
+function markWrong(){ state.totalCount++; loseHeart(); }
+function updateCombos(){
+  ['comboL1','comboL2','comboBoss'].forEach(function(id){
+    var el=document.getElementById(id); if(!el) return;
+    if(state.combo>=2){ el.textContent='🔥 x'+state.combo; el.classList.add('show'); }
+    else { el.classList.remove('show'); }
+  });
+}
+
+/* ================= SCREEN SWITCHING ================= */
+function showScreen(id){
+  ['screen-menu','screen-l1','screen-l2','screen-boss','screen-results'].forEach(function(s){
+    document.getElementById(s).classList.toggle('hidden', s!==id);
+  });
+}
+
+function showOverlay(opts){
+  var root=document.getElementById('overlayRoot');
+  var div=document.createElement('div'); div.className='overlay';
+  div.innerHTML = '<div class="overlay-card">'+
+    '<div class="overlay-emoji">'+opts.emoji+'</div>'+
+    '<div class="overlay-title">'+opts.title+'</div>'+
+    '<div class="overlay-sub">'+opts.sub+'</div>'+
+    '<button class="btn btn-primary" id="ovBtn">'+opts.btnLabel+'</button>'+
+    (opts.secondaryLabel ? '<div style="height:8px"></div><button class="btn btn-ghost" id="ovBtn2">'+opts.secondaryLabel+'</button>' : '')+
+    '</div>';
+  root.appendChild(div);
+  document.getElementById('ovBtn').addEventListener('click', function(){ root.innerHTML=''; opts.onPrimary && opts.onPrimary(); });
+  if(opts.secondaryLabel){
+    document.getElementById('ovBtn2').addEventListener('click', function(){ root.innerHTML=''; opts.onSecondary && opts.onSecondary(); });
+  }
+  return div;
+}
+
+function startTimer(seconds, barId, onTick, onEnd){
+  clearInterval(state.timer);
+  state.timeLeft = seconds;
+  var bar=document.getElementById(barId);
+  bar.style.width='100%'; bar.classList.remove('warn');
+  state.timer = setInterval(function(){
+    state.timeLeft -= 1;
+    var pct = Math.max(0, (state.timeLeft/seconds)*100);
+    bar.style.width = pct+'%';
+    if(state.timeLeft<=10) bar.classList.add('warn');
+    onTick && onTick(state.timeLeft);
+    if(state.timeLeft<=0){ clearInterval(state.timer); onEnd && onEnd(); }
+  },1000);
+}
+function stopTimer(){ clearInterval(state.timer); }
+
+/* ================= LEVEL 1: TRANSCRIPTION ================= */
+var l1Index = 0;
+function startLevel1(){
+  state.hearts=3; state.combo=0; l1Index=0;
+  renderHearts(); updateCombos();
+  showScreen('screen-l1');
+  document.getElementById('dnaRow').innerHTML='';
+  document.getElementById('rnaRow').innerHTML='';
+  for(var i=0;i<DNA_TEMPLATE.length;i++){
+    var d=document.createElement('div'); d.className='base dna'; d.textContent=DNA_TEMPLATE[i]; d.id='dna-'+i;
+    document.getElementById('dnaRow').appendChild(d);
+    var r=document.createElement('div'); r.className='base'; r.textContent='?'; r.id='rna-'+i;
+    document.getElementById('rnaRow').appendChild(r);
+  }
+  renderL1Tray();
+  highlightL1();
+  startTimer(60,'timerL1', null, function(){
+    showOverlay({emoji:'⏱️', title:'Time\'s up!', sub:'The polymerase stalled. Give transcription another shot.',
+      btnLabel:'Retry level', onPrimary:startLevel1});
+  });
+}
+function highlightL1(){
+  for(var i=0;i<DNA_TEMPLATE.length;i++){ document.getElementById('dna-'+i).classList.toggle('current', i===l1Index); }
+  document.getElementById('l1Prompt').textContent = l1Index < DNA_TEMPLATE.length
+    ? 'Tap the RNA base that pairs with DNA base "'+DNA_TEMPLATE[l1Index]+'".'
+    : 'Strand complete!';
+}
+function renderL1Tray(){
+  var tray=document.getElementById('l1Tray'); tray.innerHTML='';
+  ['A','U','G','C'].forEach(function(b){
+    var btn=document.createElement('button'); btn.className='tile'; btn.textContent=b;
+    btn.addEventListener('click', function(){ handleL1Tap(b, btn); });
+    tray.appendChild(btn);
+  });
+}
+function handleL1Tap(base, btnEl){
+  if(l1Index>=DNA_TEMPLATE.length) return;
+  var correct = MRNA_MAP[DNA_TEMPLATE[l1Index]];
+  var cell = document.getElementById('rna-'+l1Index);
+  if(base===correct){
+    cell.textContent=base; cell.classList.add('filled');
+    btnEl.classList.add('correctflash'); setTimeout(function(){btnEl.classList.remove('correctflash');},220);
+    sfxCorrect(); addScore(10);
+    l1Index++;
+    if(l1Index>=DNA_TEMPLATE.length){
+      stopTimer();
+      setTimeout(function(){
+        confettiBurst(30); sfxWin();
+        showOverlay({emoji:'🧬', title:'mRNA transcribed!', sub:'Great pairing. Now let\'s translate this message into protein.',
+          btnLabel:'Start Translation', onPrimary:startLevel2});
+      },250);
+    } else { highlightL1(); }
+  } else {
+    document.getElementById('dna-'+l1Index).classList.add('wrongflash');
+    setTimeout(function(){ document.getElementById('dna-'+l1Index).classList.remove('wrongflash'); },350);
+    btnEl.classList.add('wrongflash'); setTimeout(function(){btnEl.classList.remove('wrongflash');},220);
+    sfxWrong(); markWrong();
+    if(state.hearts<=0){
+      stopTimer();
+      showOverlay({emoji:'💔', title:'Out of hearts', sub:'The DNA strand slipped away. Try transcribing it again.',
+        btnLabel:'Retry level', onPrimary:startLevel1, secondaryLabel:'Back to menu', onSecondary:backToMenu});
+    }
+  }
+}
+
+/* ================= LEVEL 2: TRANSLATION ================= */
+var l2Index=0;
+function startLevel2(){
+  state.hearts=3; state.combo=0; l2Index=0;
+  renderHearts(); updateCombos();
+  showScreen('screen-l2');
+  document.getElementById('chainRow').innerHTML='';
+  renderL2Round();
+  startTimer(60,'timerL2', null, function(){
+    showOverlay({emoji:'⏱️', title:'Time\'s up!', sub:'The ribosome stalled mid-chain. Let\'s try translating again.',
+      btnLabel:'Retry level', onPrimary:startLevel2});
+  });
+}
+function renderL2Round(){
+  if(l2Index>=LEVEL2_CODONS.length){
+    stopTimer();
+    setTimeout(function(){
+      confettiBurst(30); sfxWin();
+      showOverlay({emoji:'🧪', title:'Protein complete!', sub:'You built a full polypeptide chain. One challenge remains: mutations.',
+        btnLabel:'Face the Boss', onPrimary:startBoss});
+    },250);
+    return;
+  }
+  var round = LEVEL2_CODONS[l2Index];
+  document.getElementById('codonBig').textContent = round.codon;
+  document.getElementById('codonHint').textContent = round.aa==='STOP' ? 'Is this a normal codon, or something else?' : 'Which amino acid does this codon code for?';
+
+  var correctLabel = round.aa==='STOP' ? 'STOP — release chain' : round.aa;
+  var pool = round.aa==='STOP' ? shuffle(DISTRACTORS).slice(0,3) : shuffle(DISTRACTORS.concat(['Methionine','Tryptophan','Aspartate','Arginine','Lysine','Leucine','Tyrosine','Alanine']).filter(function(x){return x!==round.aa;})).slice(0,3);
+  var choices = shuffle([correctLabel].concat(pool));
+
+  var wrap=document.getElementById('l2Choices'); wrap.innerHTML='';
+  choices.forEach(function(label){
+    var btn=document.createElement('button'); btn.className='choice'; btn.textContent=label;
+    btn.addEventListener('click', function(){ handleL2Choice(label, correctLabel, btn, round); });
+    wrap.appendChild(btn);
+  });
+}
+function handleL2Choice(label, correctLabel, btnEl, round){
+  if(label===correctLabel){
+    btnEl.classList.add('correctflash'); sfxCorrect(); addScore(12);
+    var bead=document.createElement('div'); bead.className='bead'+(round.aa==='STOP'?' stop':'');
+    bead.textContent = round.aa==='STOP' ? 'STOP' : round.aa.slice(0,3).toUpperCase();
+    document.getElementById('chainRow').appendChild(bead);
+    document.getElementById('chainRow').parentElement.scrollLeft = 9999;
+    l2Index++;
+    setTimeout(renderL2Round, 260);
+  } else {
+    btnEl.classList.add('wrongflash'); sfxWrong(); markWrong();
+    setTimeout(function(){ btnEl.classList.remove('wrongflash'); },300);
+    if(state.hearts<=0){
+      stopTimer();
+      showOverlay({emoji:'💔', title:'Out of hearts', sub:'The ribosome dropped the transcript. Give translation another go.',
+        btnLabel:'Retry level', onPrimary:startLevel2, secondaryLabel:'Back to menu', onSecondary:backToMenu});
+    }
+  }
+}
+
+/* ================= BOSS: MUTATIONS ================= */
+var bossIndex=0;
+function startBoss(){
+  state.hearts=3; state.combo=0; bossIndex=0;
+  renderHearts(); updateCombos();
+  showScreen('screen-boss');
+  renderBossRound();
+  startTimer(75,'timerBoss', null, function(){
+    showOverlay({emoji:'⏱️', title:'Time\'s up!', sub:'The mutations outran you. One more attempt at the boss round?',
+      btnLabel:'Retry boss', onPrimary:startBoss});
+  });
+}
+function renderBossRound(){
+  if(bossIndex>=BOSS_QUESTIONS.length){
+    stopTimer();
+    setTimeout(function(){ confettiBurst(40); sfxWin(); showResults(); },250);
+    return;
+  }
+  document.getElementById('bossIdx').textContent = (bossIndex+1);
+  var q = BOSS_QUESTIONS[bossIndex];
+  document.getElementById('mutOld').textContent = q.oldC;
+  document.getElementById('mutNew').textContent = q.newC;
+  document.getElementById('mutPrompt').textContent = q.text+' What type of mutation is this?';
+  var wrap=document.getElementById('bossChoices'); wrap.innerHTML='';
+  shuffle(MUT_OPTIONS).forEach(function(label){
+    var btn=document.createElement('button'); btn.className='choice'; btn.textContent=label;
+    btn.addEventListener('click', function(){ handleBossChoice(label, q, btn); });
+    wrap.appendChild(btn);
+  });
+}
+function handleBossChoice(label, q, btnEl){
+  if(label===q.answer){
+    btnEl.classList.add('correctflash'); sfxCorrect(); addScore(18);
+    bossIndex++;
+    setTimeout(renderBossRound, 320);
+  } else {
+    btnEl.classList.add('wrongflash'); sfxWrong(); markWrong();
+    setTimeout(function(){ btnEl.classList.remove('wrongflash'); },300);
+    if(state.hearts<=0){
+      stopTimer();
+      showOverlay({emoji:'💔', title:'Out of hearts', sub:'The mutations got the better of you this round.',
+        btnLabel:'Retry boss', onPrimary:startBoss, secondaryLabel:'Back to menu', onSecondary:backToMenu});
+    }
+  }
+}
+
+/* ================= RESULTS ================= */
+function getBadge(acc){
+  if(acc>=95) return {emoji:'🏆', label:'PLATINUM — Nobel Track'};
+  if(acc>=80) return {emoji:'🥇', label:'GOLD'};
+  if(acc>=60) return {emoji:'🥈', label:'SILVER'};
+  return {emoji:'🥉', label:'BRONZE'};
+}
+function showResults(){
+  showScreen('screen-results');
+  var acc = state.totalCount ? Math.round((state.correctCount/state.totalCount)*100) : 100;
+  var badge = getBadge(acc);
+  document.getElementById('badgeLine').textContent = badge.emoji+' '+badge.label;
+  document.getElementById('statScore').textContent = state.score;
+  document.getElementById('statAcc').textContent = acc+'%';
+  document.getElementById('statBest').textContent = state.bestCombo;
+
+  var best=0;
+  try{ best = parseInt(localStorage.getItem('cdd_highscore')||'0',10); }catch(e){}
+  if(state.score>best){ best=state.score; try{ localStorage.setItem('cdd_highscore', String(best)); }catch(e){} }
+  document.getElementById('highscoreLine2').textContent = 'High score: '+best+' pts';
+  renderMenuHighscore();
+}
+function renderMenuHighscore(){
+  var best=0;
+  try{ best = parseInt(localStorage.getItem('cdd_highscore')||'0',10); }catch(e){}
+  document.getElementById('highscoreLine').textContent = best>0 ? 'High score: '+best+' pts' : 'No runs yet — be the first!';
+}
+
+/* ================= NAV ================= */
+function resetState(){
+  state.score=0; state.hearts=3; state.combo=0; state.bestCombo=0; state.correctCount=0; state.totalCount=0;
+  updateScorePill(); renderHearts(); updateCombos();
+}
+function backToMenu(){ stopTimer(); resetState(); showScreen('screen-menu'); renderMenuHighscore(); }
+
+document.getElementById('playBtn').addEventListener('click', function(){ resetState(); startLevel1(); });
+document.getElementById('howtoBtn').addEventListener('click', function(){
+  document.getElementById('howtoBox').classList.toggle('hidden');
+});
+document.getElementById('againBtn').addEventListener('click', function(){ resetState(); startLevel1(); });
+document.getElementById('menuBtn').addEventListener('click', backToMenu);
+
+renderHearts(); updateScorePill(); renderMenuHighscore();
+})();
+</script>
+</body>
+</html>
